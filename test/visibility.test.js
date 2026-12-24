@@ -8,6 +8,9 @@ import { commands } from '../src/commands/index.js';
 import { State } from '../src/state.js';
 import { CommandVisibility, PERMISSION_TYPE } from '../src/visibility.js';
 
+// No command uses visibleToRole at the moment
+const withRoleCommand = new Map([['role-only', { data: { name: 'role-only' }, visibleToRole: 'relink' }], ...commands]);
+
 const silent = { info() {}, warn() {}, error() {} };
 
 function setup({ admins = ['111', '222'], dbDown = false, approved = true, discord = () => new Response('{}', { status: 200 }) } = {}) {
@@ -32,8 +35,8 @@ function setup({ admins = ['111', '222'], dbDown = false, approved = true, disco
     },
   };
   const auth = new CommandAuth(config.discord, state, fetchImpl);
-  const visibility = new CommandVisibility({ commands, db, auth, config, log: silent, fetchImpl });
-  visibility.registered = new Map([['relink', 'c-relink'], ['restart', 'c-restart'], ['status', 'c-status']]);
+  const visibility = new CommandVisibility({ commands: withRoleCommand, db, auth, config, log: silent, fetchImpl });
+  visibility.registered = new Map([['role-only', 'c-role'], ['relink', 'c-relink'], ['restart', 'c-restart'], ['status', 'c-status']]);
 
   return { visibility, sent, state };
 }
@@ -42,12 +45,12 @@ const puts = (sent) => sent.filter((request) => request.method === 'PUT');
 const permissionsSentTo = (sent, commandId) => JSON.parse(puts(sent).find((request) => request.url.includes(`/commands/${commandId}/`)).body).permissions;
 
 test('restricted commands are registered hidden from everyone but server admins', () => {
-  for (const name of ['restart', 'status', 'relink']) {
+  for (const name of ['restart', 'status']) {
     assert.equal(commands.get(name).data.toJSON().default_member_permissions, '0', name);
   }
 });
 
-test('Bot Admin commands are shown to exactly the members with the attribute; /relink to the relink role', async () => {
+test('Bot Admin commands are shown to exactly the members with the attribute, a role command to its role, and nothing is set for /relink', async () => {
   const { visibility, sent } = setup();
 
   await visibility.sync();
@@ -59,7 +62,7 @@ test('Bot Admin commands are shown to exactly the members with the attribute; /r
   ];
   assert.deepEqual(permissionsSentTo(sent, 'c-restart'), expected);
   assert.deepEqual(permissionsSentTo(sent, 'c-status'), expected);
-  assert.deepEqual(permissionsSentTo(sent, 'c-relink'), [{ id: '850', type: PERMISSION_TYPE.ROLE, permission: true }]);
+  assert.deepEqual(permissionsSentTo(sent, 'c-role'), [{ id: '850', type: PERMISSION_TYPE.ROLE, permission: true }]);
   assert.equal(puts(sent)[0].headers.Authorization, 'Bearer access');
   assert.match(puts(sent)[0].url, /applications\/app\/guilds\/guild\/commands\/c-\w+\/permissions$/);
 });
@@ -86,7 +89,7 @@ test('when nobody has the attribute, only server admins see the command', async 
 test('when the database cannot be read, who sees attribute commands is left as it is', async () => {
   const { visibility, sent } = setup({ dbDown: true });
   await visibility.sync();
-  assert.deepEqual(puts(sent).map((request) => request.url.split('/commands/')[1]), ['c-relink/permissions']);
+  assert.deepEqual(puts(sent).map((request) => request.url.split('/commands/')[1]), ['c-role/permissions']);
 });
 
 test('without the one-time approval nothing is sent', async () => {

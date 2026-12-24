@@ -4,11 +4,12 @@ import { ActivityType } from 'discord.js';
 import { commands } from '../src/commands/index.js';
 import { presenceFor } from '../src/presence.js';
 
-test('/restart and /status need Bot Admin; /relink is for the relink role', () => {
+test('/restart and /status need Bot Admin; /relink is for everyone', () => {
   assert.equal(commands.get('restart').attribute, 'bot admin');
   assert.equal(commands.get('status').attribute, 'bot admin');
   assert.equal(commands.get('relink').attribute, undefined);
-  assert.equal(commands.get('relink').visibleToRole, 'relink');
+  assert.equal(commands.get('relink').visibleToRole, undefined);
+  assert.equal(commands.get('relink').data.toJSON().default_member_permissions ?? null, null);
 });
 
 test('every command builds a valid definition', () => {
@@ -54,6 +55,6 @@ test('/relink gives a refresh link to members whose sign-in is not kept, and a l
   assert.equal(button(await relinkFor(null, { dbDown: true })).url, 'https://oz.test/profile/discord/refresh');
 });
 
-test('/relink tells members who are up to date there is nothing to do', async () => {
-  assert.match(await relinkFor({ cid: '1', kept: true }), /up to date/);
+test('/relink still offers the link to members who look up to date: they may have just disconnected', async () => {
+  assert.equal(button(await relinkFor({ cid: '1', kept: true })).url, 'https://oz.test/profile/discord/refresh');
 });
