@@ -10,7 +10,7 @@ directly, so members only see the commands they're allowed to use.
 | `/restart` | Restarts the bot. The reply changes to "Restarted" once it is back.                          | **Bot Admin** attribute |
 | `/status`  | Sets the bot's Discord status (custom, or Playing/Watching/…). No text clears it. Survives restarts. | **Bot Admin** attribute |
 | `/usage`   | How many times each command was used in the last 24 hours, 7 days and 30 days. | **Bot Admin** attribute |
-| `/relink`  | A button to link Discord to OzSystems, or refresh the connection (`/profile/discord/refresh`). | The relink role         |
+| `/relink`  | A button to link Discord to OzSystems, or refresh the connection (`/profile/discord/refresh`). Server roles update straight away. | Everyone |
 | `/me`      | Your OzSystems account: name, CID, how sites show your name, roles, the sites you use and your Discord connection. Never your email. | Everyone |
 | `/flight`  | The 4 flights that would carry the most OzPAX passengers waiting now, from OzPAX's planner. Optional: from, to, aircraft type, longest distance. | Everyone |
 | `/feature` | Pick the project, fill in a form, and it is posted in #feature-requests tagged with the project, pinging the Lead Developer role. | Everyone |
@@ -52,11 +52,11 @@ Developer. Accounts that aren't linked or are suspended are refused, and so is e
 
 **Who sees a command.** Every few minutes (`VISIBILITY_SYNC_MINUTES`) the bot works out who has each command's
 attribute and tells Discord to show the command to those members only (Discord allows up to 100 per command).
-`/relink` is shown to the relink role. Restricted commands are registered hidden, so until this has run they show
+Restricted commands are registered hidden, so until this has run they show
 only to server admins. Discord only lets a person with Manage Server choose who sees commands, so a server admin
 approves it once (below).
 
-**The relink role** is given by OzSystems' hourly role sync to members who aren't linked and to linked members whose
+**The relink role** is given by OzSystems' role sync (every 10 minutes) to members who aren't linked and to linked members whose
 Discord sign-in OzSystems doesn't keep yet. Members who take OzSystems off their Discord account lose their roles
 at the next sync and are told by DM (or in the not-linked channel if their DMs are closed). All of that is OzSystems'
 `discord:sync-roles`; the bot only offers `/relink`.
