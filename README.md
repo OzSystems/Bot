@@ -1,0 +1,103 @@
+# OzBot
+
+The OzSystems Discord bot. It stays connected to Discord, answers slash commands, and reads OzSystems' database
+directly, so members only see the commands they're allowed to use.
+
+## Commands
+
+| Command    | Does                                                                                         | Who sees and can use it |
+| ---------- | -------------------------------------------------------------------------------------------- | ----------------------- |
+| `/restart` | Restarts the bot. The reply changes to "Restarted" once it is back.                          | **Bot Admin** attribute |
+| `/status`  | Sets the bot's Discord status (custom, or Playing/Watching/…). No text clears it. Survives restarts. | **Bot Admin** attribute |
+| `/relink`  | A button to link Discord to OzSystems, or refresh the connection (`/profile/discord/refresh`). | The relink role         |
+
+Replies are only shown to the person who used the command. Discord always shows every command to server admins
+(Administrator or Manage Server); they still can't use an attribute command without the attribute.
+
+### Adding a command
+
+Make a file in `src/commands/` like `status.js` and list it in `src/commands/index.js`:
+
+```js
+export default {
+  attribute: 'bot admin',          // the OzSystems attribute needed to see and use it; leave out for everyone
+  data: new SlashCommandBuilder().setName('ping').setDescription('Check the bot is alive'),
+  async execute(interaction, { db, state, log }) {
+    await interaction.editReply('Pong'); // the reply is already deferred
+  },
+};
+```
+
+A new attribute is made on OzSystems in a migration, in the **Bot** group:
+`Attributes::add('my attribute', 'Bot', 'What it lets someone do')`. Which roles have it is then set on the website.
+
+## How it works
+
+**Who can use a command.** When someone runs a command that names an attribute, the bot looks up the OzSystems
+account linked to their Discord ID and checks the attribute: given directly, through a role, or as a Lead
+Developer. Accounts that aren't linked or are suspended are refused, and so is everyone while the database can't be read.
+
+**Who sees a command.** Every few minutes (`VISIBILITY_SYNC_MINUTES`) the bot works out who has each command's
+attribute and tells Discord to show the command to those members only (Discord allows up to 100 per command).
+`/relink` is shown to the relink role. Restricted commands are registered hidden, so until this has run they show
+only to server admins. Discord only lets a person with Manage Server choose who sees commands, so a server admin
+approves it once (below).
+
+**The relink role** is given by OzSystems' hourly role sync to members who aren't linked and to linked members whose
+Discord sign-in OzSystems doesn't keep yet. Members who take OzSystems off their Discord account lose their roles
+at the next sync and are told by DM (or in the not-linked channel if their DMs are closed). All of that is OzSystems'
+`discord:sync-roles`; the bot only offers `/relink`.
+
+## Settings
+
+All of them come from the environment; see [.env.example](.env.example). Locally they are read from `.env`, which is
+never committed.
+
+### The database
+
+OzSystems' database is on its cPanel host. In cPanel:
+
+1. **MySQL Databases:** make a user (e.g. `…_bot`), give it the OzSystems database with **SELECT** only.
+2. **Remote MySQL:** add the VM's IP address.
+3. Put the host (the cPanel server's hostname), database, user and password in `.env`. Keep `DB_SSL=on`, or
+   `verify` if the host's certificate is valid for that hostname.
+
+The bot only reads the users, roles and attribute tables. Members' Discord sign-ins are encrypted by OzSystems,
+and the bot can't read them; it only sees whether one is kept.
+
+### The one-time approval (who sees commands)
+
+1. In the Discord developer portal, under the application's **OAuth2 > Redirects**, add `http://localhost:53682/`.
+2. On the VM: `cd /opt/ozsystems-bot && docker compose exec bot node src/authorise.js`. Open the address it prints,
+   signed in to Discord as a server admin, and approve.
+3. The browser goes to `http://localhost:53682/?code=…` and shows an error; that's expected. Copy the whole
+   address and run `docker compose exec bot node src/authorise.js "<the address>"`.
+
+It's kept in the data volume and renewed by itself. If the admin who approved it leaves or takes it away, the
+logs say so; run it again as another admin. Until then, members' access still follows their attributes, but
+Discord stops updating who sees the commands.
+
+## Running it
+
+On your own computer (Node 22): `npm install`, then `npm run dev`. That starts the bot again whenever it exits, as
+Docker does on the VM, so `/restart` works. Only run one copy at a time: every running copy answers every command.
+
+Tests: `npm test`.
+
+## The VM
+
+It runs on the ozserver-api VM in `/opt/ozsystems-bot`, as the `ozsystems-bot` container:
+
+- `restart: unless-stopped`, so `/restart` (which exits the process) and a VM reboot both bring it back
+- 256 MB memory cap; about 30 MB in use
+- the status, heartbeat and approval are kept in the `ozsystems-bot-data` volume; `.env` (mode 600) is kept next to the code
+- a healthcheck fails if the bot has not been connected to Discord for three minutes
+
+```sh
+cd /opt/ozsystems-bot
+docker compose up -d --build     # after new code or a changed .env
+docker compose logs -f           # what it is doing
+docker compose restart           # restart without Discord
+```
+
+A deploy replaces everything but `.env`, then runs `docker compose up -d --build`.

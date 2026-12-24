@@ -1,0 +1,48 @@
+# The bot on the ozserver-api VM, in /opt/ozsystems-bot.
+#
+# Settings come from .env next to this file (see .env.example). Deploys replace the code and keep .env and the
+# ozsystems-bot-data volume.
+
+name: ozsystems-bot
+
+services:
+  bot:
+    build: .
+    image: ozsystems-bot:local
+    container_name: ozsystems-bot
+    restart: unless-stopped
+    init: true
+
+    environment:
+      TZ: ${TZ:-UTC}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:?DISCORD_BOT_TOKEN is not set in .env}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_AUTH_REDIRECT: ${DISCORD_AUTH_REDIRECT:-http://localhost:53682/}
+      DISCORD_RELINK_ROLE: ${DISCORD_RELINK_ROLE:-}
+      OZSYSTEMS_URL: ${OZSYSTEMS_URL:-https://ozsystems.org}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_DATABASE: ${DB_DATABASE:-}
+      DB_USERNAME: ${DB_USERNAME:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_SSL: ${DB_SSL:-on}
+      VISIBILITY_SYNC_MINUTES: ${VISIBILITY_SYNC_MINUTES:-5}
+
+    volumes:
+      - ozsystems-bot-data:/data
+
+    mem_limit: 256m
+    stop_grace_period: 15s
+
+    # Without a cap, logs would eventually fill the VM's disk
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  ozsystems-bot-data:
+    name: ozsystems-bot-data
