@@ -4,8 +4,8 @@
 
 import { ChannelType } from 'discord.js';
 
-/** The four projects a post can be about, as their tags are named. */
-export const PROJECTS = ['OzBays', 'OzServer', 'OzPAX', 'OzSystems'];
+/** The projects a post can be about, as their tags are named. */
+export const PROJECTS = ['OzBays', 'OzServer', 'OzPAX', 'OzSystems', 'OzBot'];
 
 
 /** Discord's limit on tags in one forum. */

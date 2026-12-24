@@ -21,13 +21,13 @@ test('/me, /flight, /feature and /bug are open to everyone; /feature and /bug op
   }
   assert.equal(commands.get('feature').modal, true);
   assert.equal(commands.get('bug').modal, true);
-  assert.deepEqual(commands.get('bug').data.toJSON().options[0].choices.map((choice) => choice.value), ['OzBays', 'OzServer', 'OzPAX', 'OzSystems']);
+  assert.deepEqual(commands.get('bug').data.toJSON().options[0].choices.map((choice) => choice.value), ['OzBays', 'OzServer', 'OzPAX', 'OzSystems', 'OzBot']);
 });
 
 // --- forums ---
 
 test('a forum is given the project tags it lacks, matched without case, and nothing else', () => {
-  assert.deepEqual(missingTags(['ozbays', 'OzServer', 'OzPAX', 'Fixed']), [{ name: 'OzSystems', moderated: false }]);
+  assert.deepEqual(missingTags(['ozbays', 'OzServer', 'OzPAX', 'OzBot', 'Fixed']), [{ name: 'OzSystems', moderated: false }]);
   assert.deepEqual(missingTags(PROJECTS), []);
 });
 
