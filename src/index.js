@@ -12,12 +12,14 @@ import { Database } from './db.js';
 import { log } from './log.js';
 import { restorePresence } from './presence.js';
 import { State } from './state.js';
+import { Usage } from './usage.js';
 import { CommandVisibility } from './visibility.js';
 
 const HEARTBEAT_MS = 60_000;
 
 const config = loadConfig();
 const state = new State(config.dataDir);
+const usage = new Usage(state);
 const db = new Database(config.db);
 const auth = new CommandAuth(config.discord, state);
 const visibility = new CommandVisibility({ commands, db, auth, config, log });
@@ -41,7 +43,7 @@ async function shutdown(reason, code = 0) {
   process.exit(code);
 }
 
-const context = { client, config, state, db, log, shutdown };
+const context = { client, config, state, db, log, shutdown, usage, commandNames: [...commands.keys()] };
 
 async function registerCommands() {
   const definitions = [...commands.values()].map((command) => command.data.toJSON());
@@ -162,6 +164,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     await command.execute(interaction, context);
+
+    // A form command is counted when its form is posted (in its submit), not when the form is opened
+    if (!command.modal) {
+      usage.record(command.data.name);
+    }
   } catch (err) {
     log.error(`/${command.data.name} failed for ${who}`, err);
     const reply = { content: 'Something went wrong. Try again shortly.' };

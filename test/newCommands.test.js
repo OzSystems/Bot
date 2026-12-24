@@ -5,9 +5,11 @@ import { planEmbed, routeLine } from '../src/commands/flight.js';
 import { displayName, profileEmbed } from '../src/commands/me.js';
 import { cooldownLeft, COOLDOWN_MS, resetCooldowns } from '../src/commands/report.js';
 import { DatabaseUnavailable } from '../src/db.js';
-import { INVESTIGATING, missingTags, PROJECTS, tagIds } from '../src/forums.js';
+import { missingTags, PROJECTS, tagIds } from '../src/forums.js';
+import { usageTable } from '../src/commands/usage.js';
+import { hourKey, Usage } from '../src/usage.js';
 
-const config = { ozsystems: { url: 'https://oz.test' }, ozpax: { url: 'https://pax.test', token: 'bot_key' }, forums: { feature: 'F1', bug: 'B1' } };
+const config = { ozsystems: { url: 'https://oz.test' }, ozpax: { url: 'https://pax.test', token: 'bot_key' }, forums: { feature: 'F1', bug: 'B1', pingRole: 'R1' } };
 const log = { info() {}, warn() {}, error() {} };
 
 test('/me, /flight, /feature and /bug are open to everyone; /feature and /bug open a form', () => {
@@ -24,12 +26,9 @@ test('/me, /flight, /feature and /bug are open to everyone; /feature and /bug op
 
 // --- forums ---
 
-test('a forum is given the project tags and a moderated Investigating tag it lacks, matched without case', () => {
-  assert.deepEqual(missingTags(['ozbays', 'OzServer', 'OzPAX', 'Fixed']), [
-    { name: 'OzSystems', moderated: false },
-    { name: INVESTIGATING, moderated: true },
-  ]);
-  assert.deepEqual(missingTags([...PROJECTS, 'investigating']), []);
+test('a forum is given the project tags it lacks, matched without case, and nothing else', () => {
+  assert.deepEqual(missingTags(['ozbays', 'OzServer', 'OzPAX', 'Fixed']), [{ name: 'OzSystems', moderated: false }]);
+  assert.deepEqual(missingTags(PROJECTS), []);
 });
 
 test('tags are found by name, and a missing one is an error', () => {
@@ -143,7 +142,7 @@ test('/bug opens a form for the project chosen', async () => {
   assert.deepEqual(modal.components.map((row) => row.components[0].custom_id), ['title', 'what', 'steps', 'where']);
 });
 
-test('a submitted form is posted in the forum with the project and Investigating tags, then cooled down', async () => {
+test('a submitted form is posted in the forum with its project tag only, pinging the role, then counted and cooled down', async () => {
   resetCooldowns();
   let created;
   const forum = {
@@ -162,12 +161,14 @@ test('a submitted form is posted in the forum with the project and Investigating
     editReply: async (value) => (reply = value),
   };
 
-  await commands.get('feature').submit(interaction, { client, config, db: { member: async () => ({ cid: '1234567' }) }, log });
+  const recorded = [];
+  await commands.get('feature').submit(interaction, { client, config, db: { member: async () => ({ cid: '1234567' }) }, log, usage: { record: (name) => recorded.push(name) } });
 
   assert.equal(created.name, 'Dark mode');
-  assert.deepEqual(created.appliedTags, ['t1', 't2']);
-  assert.equal(created.message.content, 'Posted by <@111> (CID 1234567)');
-  assert.deepEqual(created.message.allowedMentions, { users: ['111'] });
+  assert.deepEqual(created.appliedTags, ['t1'], 'no Investigating tag');
+  assert.equal(created.message.content, 'Posted by <@111> (CID 1234567)\n<@&R1>');
+  assert.deepEqual(created.message.allowedMentions, { users: ['111'], roles: ['R1'] });
+  assert.deepEqual(recorded, ['feature']);
   const embed = created.message.embeds[0].toJSON();
   assert.equal(embed.description, 'A dark theme');
   assert.deepEqual(embed.fields.map((field) => field.name), ['Project'], 'an empty optional field is left out');
@@ -176,6 +177,57 @@ test('a submitted form is posted in the forum with the project and Investigating
   assert.ok(cooldownLeft('feature', '111') > 0);
   assert.equal(cooldownLeft('feature', '111', Date.now() + COOLDOWN_MS + 1000), 0);
   assert.equal(cooldownLeft('bug', '111'), 0, 'each kind has its own cooldown');
+});
+
+// --- /usage ---
+
+/** A State kept in memory. */
+const memoryState = () => {
+  const files = {};
+  return { read: (name) => files[name] ?? null, write: (name, value) => (files[name] = JSON.parse(JSON.stringify(value))), files };
+};
+
+test('/usage needs Bot Admin', () => {
+  assert.equal(commands.get('usage').attribute, 'bot admin');
+});
+
+test('uses are counted by the hour and reported for the last day, week and month', () => {
+  let now = Date.parse('2026-12-24T10:30:00Z');
+  const state = memoryState();
+  const usage = new Usage(state, { now: () => now });
+
+  usage.record('me');
+  usage.record('me');
+  now -= 3 * 24 * 60 * 60_000; // three days ago
+  usage.record('flight');
+  now -= 20 * 24 * 60 * 60_000; // 23 days ago
+  usage.record('me');
+  now = Date.parse('2026-12-24T10:30:00Z');
+
+  const { rows } = new Usage(state, { now: () => now }).report(['me', 'flight', 'bug']); // read back from the file
+  assert.deepEqual(rows, [
+    { command: 'me', day: 2, week: 2, month: 3 },
+    { command: 'flight', day: 0, week: 1, month: 1 },
+    { command: 'bug', day: 0, week: 0, month: 0 },
+  ]);
+});
+
+test('counts older than 31 days are dropped', () => {
+  let now = Date.parse('2026-11-01T00:00:00Z');
+  const state = memoryState();
+  const usage = new Usage(state, { now: () => now });
+  usage.record('me');
+  now = Date.parse('2026-12-24T00:00:00Z');
+  usage.record('flight');
+
+  assert.deepEqual(Object.keys(state.files['usage.json']), [hourKey(now)]);
+});
+
+test('the table lists each command and a total', () => {
+  const table = usageTable([{ command: 'me', day: 2, week: 5, month: 9 }, { command: 'bug', day: 0, week: 1, month: 1 }]);
+  assert.match(table, /^Command\s+24h\s+7d\s+30d/);
+  assert.match(table, /\/me\s+2\s+5\s+9/);
+  assert.match(table, /Total\s+2\s+6\s+10$/);
 });
 
 test('a form for a project that no longer exists is refused', async () => {

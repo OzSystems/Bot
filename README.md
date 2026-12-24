@@ -9,15 +9,20 @@ directly, so members only see the commands they're allowed to use.
 | ---------- | -------------------------------------------------------------------------------------------- | ----------------------- |
 | `/restart` | Restarts the bot. The reply changes to "Restarted" once it is back.                          | **Bot Admin** attribute |
 | `/status`  | Sets the bot's Discord status (custom, or Playing/Watching/…). No text clears it. Survives restarts. | **Bot Admin** attribute |
+| `/usage`   | How many times each command was used in the last 24 hours, 7 days and 30 days. | **Bot Admin** attribute |
 | `/relink`  | A button to link Discord to OzSystems, or refresh the connection (`/profile/discord/refresh`). | The relink role         |
 | `/me`      | Your OzSystems account: name, CID, how sites show your name, roles, the sites you use and your Discord connection. Never your email. | Everyone |
 | `/flight`  | The 4 flights that would carry the most OzPAX passengers waiting now, from OzPAX's planner. Optional: from, to, aircraft type, longest distance. | Everyone |
-| `/feature` | Pick the project, fill in a form, and it is posted in #feature-requests tagged with the project and **Investigating**. | Everyone |
+| `/feature` | Pick the project, fill in a form, and it is posted in #feature-requests tagged with the project, pinging the Lead Developer role. | Everyone |
 | `/bug`     | The same for #bugs: what went wrong, steps to make it happen again, and where. | Everyone |
 
 `/feature` and `/bug` post as the bot and mention the member, so they follow the thread. One post of each kind per
-member every two minutes. The forums' tags are found by name; the bot adds a missing project or Investigating tag when it
-starts. `/flight` needs OzPAX's `OZPAX_BOT_TOKEN` set on both sides.
+member every two minutes. Posts get only their project's tag; staff add Investigating and Fixed by hand. The forums' tags
+are found by name, and the bot adds a missing project tag when it starts. The role pinged is `DISCORD_REPORT_PING_ROLE`
+(Lead Developer by default). `/flight` needs OzPAX's `OZPAX_BOT_TOKEN` set on both sides.
+
+`/usage` counts each time a command ran for someone allowed to use it (for `/feature` and `/bug`, each post made), by
+the hour, in `usage.json` in the data volume, kept 31 days. Nothing about who used a command is kept.
 
 Replies are only shown to the person who used the command. Discord always shows every command to server admins
 (Administrator or Manage Server); they still can't use an attribute command without the attribute.

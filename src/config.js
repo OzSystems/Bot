@@ -38,11 +38,12 @@ export function loadConfig() {
     ozsystems: {
       url: optional('OZSYSTEMS_URL', 'https://ozsystems.org').replace(/\/+$/, ''),
     },
-    // The forums /feature and /bug post in. Each needs a tag per project and an Investigating tag; the bot adds any
-    // that are missing when it starts.
+    // The forums /feature and /bug post in. Each needs a tag per project; the bot adds any that are missing when it
+    // starts. pingRole is mentioned on every post (the Lead Developer role); blank for none.
     forums: {
       feature: optional('DISCORD_FEATURE_FORUM'),
       bug: optional('DISCORD_BUG_FORUM'),
+      pingRole: optional('DISCORD_REPORT_PING_ROLE'),
     },
     // OzPAX, for /flight: its /api/v1/plan-flight, with OzPAX's OZPAX_BOT_TOKEN. Without the token, /flight says so.
     ozpax: {

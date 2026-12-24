@@ -1,5 +1,5 @@
-// /feature and /bug: pick the project, fill in a form, and the bot posts it in the forum tagged with the project and
-// Investigating. Both are made here, as they differ only in their form and forum.
+// /feature and /bug: pick the project, fill in a form, and the bot posts it in the forum tagged with the project,
+// pinging the Lead Developers. Both are made here, as they differ only in their form and forum.
 
 import { ActionRowBuilder, EmbedBuilder, MessageFlags, ModalBuilder, SlashCommandBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { createForumPost, PROJECTS } from '../forums.js';
@@ -68,7 +68,7 @@ function reportCommand({ kind, description, noun, colour, fields }) {
     },
 
     /** The form, sent back. The reply is already deferred (only the member sees it). */
-    async submit(interaction, { client, config, db, log }) {
+    async submit(interaction, { client, config, db, log, usage }) {
       const [, project] = interaction.customId.split(':');
       if (!PROJECTS.includes(project)) {
         await interaction.editReply('That form is out of date. Run the command again.');
@@ -107,12 +107,14 @@ function reportCommand({ kind, description, noun, colour, fields }) {
         embed,
         project,
         memberId: interaction.user.id,
+        pingRole: config.forums.pingRole || null,
       });
 
       lastPosted.set(`${kind}:${interaction.user.id}`, Date.now());
+      usage?.record(kind);
       log.info(`/${kind} for ${project} posted by ${interaction.user.tag} (${interaction.user.id}): ${thread.id}`);
 
-      await interaction.editReply(`Thanks! Your ${noun} is up: ${thread.url}\nIt's tagged **${project}** and **Investigating**. Replies there will notify you.`);
+      await interaction.editReply(`Thanks! Your ${noun} is up: ${thread.url}\nIt's tagged **${project}**, and the Lead Developers have been told. Replies there will notify you.`);
     },
   };
 }
