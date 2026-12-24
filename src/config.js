@@ -38,6 +38,17 @@ export function loadConfig() {
     ozsystems: {
       url: optional('OZSYSTEMS_URL', 'https://ozsystems.org').replace(/\/+$/, ''),
     },
+    // The forums /feature and /bug post in. Each needs a tag per project and an Investigating tag; the bot adds any
+    // that are missing when it starts.
+    forums: {
+      feature: optional('DISCORD_FEATURE_FORUM'),
+      bug: optional('DISCORD_BUG_FORUM'),
+    },
+    // OzPAX, for /flight: its /api/v1/plan-flight, with OzPAX's OZPAX_BOT_TOKEN. Without the token, /flight says so.
+    ozpax: {
+      url: optional('OZPAX_URL', 'https://ozpax.org').replace(/\/+$/, ''),
+      token: optional('OZPAX_BOT_TOKEN'),
+    },
     // OzSystems' database, read only. Without it, commands that need an attribute are refused.
     db: {
       host: optional('DB_HOST'),

@@ -62,6 +62,49 @@ export class Database {
     return { cid: String(row.cid), active: Boolean(row.active), kept: Boolean(row.kept), hasAttribute: Boolean(row.active && row.has_attribute) };
   }
 
+  /**
+   * Everything /me shows about the member linked to a Discord user, or null if nobody is: their account, roles (most
+   * senior first) and the sites they have signed in to (first used first). Never their email.
+   */
+  async profile(discordId) {
+    const [user] = await this.#query(
+      `SELECT u.id AS cid, u.fname, u.lname, u.created_at, u.last_seen, u.suspended_at, (${ACTIVE}) AS active,
+              (u.discord_refresh_token IS NOT NULL) AS kept, COALESCE(up.name_format, 2) AS name_format
+       FROM users u LEFT JOIN user_preferences up ON up.user_id = u.id
+       WHERE u.discord_user_id = ? LIMIT 1`,
+      [discordId],
+    );
+
+    if (!user) {
+      return null;
+    }
+
+    const roles = await this.#query(
+      `SELECT r.name FROM model_has_roles mr JOIN roles r ON r.id = mr.role_id
+       WHERE mr.model_type = ? AND mr.model_id = ? ORDER BY r.position, r.name`,
+      [USER_MODEL, user.cid],
+    );
+    const sites = await this.#query(
+      `SELECT s.name, su.first_signed_in_at, su.last_signed_in_at FROM site_user su JOIN sites s ON s.id = su.site_id
+       WHERE su.user_id = ? ORDER BY su.first_signed_in_at, s.name`,
+      [user.cid],
+    );
+
+    return {
+      cid: String(user.cid),
+      firstName: user.fname,
+      lastName: user.lname,
+      nameFormat: Number(user.name_format),
+      active: Boolean(user.active),
+      suspended: user.suspended_at !== null,
+      kept: Boolean(user.kept),
+      createdAt: user.created_at,
+      lastSeen: user.last_seen,
+      roles: roles.map((role) => role.name),
+      sites: sites.map((site) => ({ name: site.name, firstSignedIn: site.first_signed_in_at, lastSignedIn: site.last_signed_in_at })),
+    };
+  }
+
   /** The Discord IDs of every active, linked member with the attribute. */
   async discordIdsWithAttribute(attribute) {
     const rows = await this.#query(

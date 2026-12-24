@@ -5,6 +5,7 @@ import { Client, Events, GatewayIntentBits, MessageFlags, Routes, Status } from 
 import { checkAccess } from './access.js';
 import { CommandAuth } from './commandAuth.js';
 import { commands } from './commands/index.js';
+import { ensureForumTags } from './forums.js';
 import { PENDING_RESTART } from './commands/restart.js';
 import { loadConfig } from './config.js';
 import { Database } from './db.js';
@@ -40,7 +41,7 @@ async function shutdown(reason, code = 0) {
   process.exit(code);
 }
 
-const context = { config, state, db, log, shutdown };
+const context = { client, config, state, db, log, shutdown };
 
 async function registerCommands() {
   const definitions = [...commands.values()].map((command) => command.data.toJSON());
@@ -102,12 +103,39 @@ client.once(Events.ClientReady, async () => {
 
   await finishRestart();
 
+  for (const forumId of Object.values(config.forums)) {
+    await ensureForumTags(client, forumId, log);
+  }
+
   const syncVisibility = () => visibility.sync().catch((err) => log.error('could not update who sees commands', err));
   await syncVisibility();
   visibilityTimer = setInterval(syncVisibility, config.visibilityMinutes * 60_000);
 });
 
+/** A form sent back: to the submit of the command whose name starts its custom id. */
+async function handleModalSubmit(interaction) {
+  const command = commands.get(interaction.customId.split(':')[0]);
+  if (!command?.submit) {
+    return;
+  }
+
+  const who = `${interaction.user.tag} (${interaction.user.id})`;
+
+  try {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await command.submit(interaction, context);
+  } catch (err) {
+    log.error(`/${command.data.name} form failed for ${who}`, err);
+    await interaction.editReply({ content: 'Something went wrong posting that. Try again shortly.' }).catch(() => {});
+  }
+}
+
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isModalSubmit()) {
+    await handleModalSubmit(interaction);
+    return;
+  }
+
   if (!interaction.isChatInputCommand()) {
     return;
   }
@@ -120,13 +148,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
   const who = `${interaction.user.tag} (${interaction.user.id})`;
 
   try {
-    // Answer within Discord's three seconds; reading the database can take longer
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    // Answer within Discord's three seconds; reading the database can take longer. A command that opens a form
+    // answers with the form itself instead.
+    if (!command.modal) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    }
 
     const access = await checkAccess(command, interaction.user.id, db, config.ozsystems.url);
     if (!access.allowed) {
       log.info(`/${command.data.name} refused for ${who}: ${access.reason}`);
-      await interaction.editReply(access.message);
+      await (interaction.deferred ? interaction.editReply(access.message) : interaction.reply({ content: access.message, flags: MessageFlags.Ephemeral }));
       return;
     }
 

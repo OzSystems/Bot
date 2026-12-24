@@ -1,6 +1,6 @@
 // Every slash command. To add one, make a file like status.js and list it here.
 //
-// A command is { data, execute, attribute?, visibleToRole? }:
+// A command is { data, execute, attribute?, visibleToRole?, modal?, submit? }:
 //   data           a SlashCommandBuilder
 //   execute        async (interaction, context) => {...}; the reply is already deferred (only the user sees it), so
 //                  answer with interaction.editReply
@@ -8,12 +8,20 @@
 //                  Leave it out and anyone can use the command.
 //   visibleToRole  instead of an attribute: show it only to members with this Discord role (a key of
 //                  config.discord.roles). Anyone who can see it can use it.
+//   modal          true for a command that opens a form: its reply is not deferred (showing the form must be the first
+//                  answer), so execute answers with interaction.showModal or interaction.reply. The form's custom id
+//                  starts with the command's name and a colon, and comes back to submit (async (interaction, context)),
+//                  whose reply is deferred. Keep these to commands without an attribute: the database check could
+//                  take longer than Discord's three seconds.
 
+import flight from './flight.js';
+import me from './me.js';
 import relink from './relink.js';
+import { bug, feature } from './report.js';
 import restart from './restart.js';
 import status from './status.js';
 
-const all = [relink, restart, status];
+const all = [bug, feature, flight, me, relink, restart, status];
 
 // Restricted commands start hidden from everyone but server admins; visibility.js then shows them to the right people
 for (const command of all) {
