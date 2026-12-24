@@ -10,6 +10,14 @@ directly, so members only see the commands they're allowed to use.
 | `/restart` | Restarts the bot. The reply changes to "Restarted" once it is back.                          | **Bot Admin** attribute |
 | `/status`  | Sets the bot's Discord status (custom, or Playing/Watching/…). No text clears it. Survives restarts. | **Bot Admin** attribute |
 | `/relink`  | A button to link Discord to OzSystems, or refresh the connection (`/profile/discord/refresh`). | The relink role         |
+| `/me`      | Your OzSystems account: name, CID, how sites show your name, roles, the sites you use and your Discord connection. Never your email. | Everyone |
+| `/flight`  | The 4 flights that would carry the most OzPAX passengers waiting now, from OzPAX's planner. Optional: from, to, aircraft type, longest distance. | Everyone |
+| `/feature` | Pick the project, fill in a form, and it is posted in #feature-requests tagged with the project and **Investigating**. | Everyone |
+| `/bug`     | The same for #bugs: what went wrong, steps to make it happen again, and where. | Everyone |
+
+`/feature` and `/bug` post as the bot and mention the member, so they follow the thread. One post of each kind per
+member every two minutes. The forums' tags are found by name; the bot adds a missing project or Investigating tag when it
+starts. `/flight` needs OzPAX's `OZPAX_BOT_TOKEN` set on both sides.
 
 Replies are only shown to the person who used the command. Discord always shows every command to server admins
 (Administrator or Manage Server); they still can't use an attribute command without the attribute.
@@ -100,4 +108,39 @@ docker compose logs -f           # what it is doing
 docker compose restart           # restart without Discord
 ```
 
+
+
 A deploy replaces everything but `.env`, then runs `docker compose up -d --build`.
+
+### Continuous deployment
+
+**A push to `main` is a production deploy**, as for OzServer-API on the same VM. `/opt/ozsystems-bot` is a checkout of
+this repo (public, so the VM fetches it without a key), and a systemd timer runs
+[`deploy/ozsystems-bot-deploy`](deploy/ozsystems-bot-deploy) every two minutes:
+
+```
+git fetch  →  reset to origin/main  →  build image  →  up -d  →  wait for healthy
+```
+
+The health check gates the deploy. If the new container is not connected to Discord within about three minutes, the VM
+resets to the previous commit and rebuilds, so a bad push leaves the previous version running. `.env` and the
+`ozsystems-bot-data` volume are outside git and survive deploys.
+
+```sh
+sudo systemctl start ozsystems-bot-deploy    # deploy now rather than waiting for the timer
+journalctl -u ozsystems-bot-deploy -n 50     # what recent deploys did
+systemctl list-timers ozsystems-bot-deploy   # when it next checks
+```
+
+Setting it up again on a new host (once):
+
+```sh
+sudo git clone https://github.com/OzSystems/OzBot.git /opt/ozsystems-bot && sudo chown -R ubuntu: /opt/ozsystems-bot
+# put .env in /opt/ozsystems-bot (mode 600), then:
+sudo install -m 755 /opt/ozsystems-bot/deploy/ozsystems-bot-deploy /usr/local/bin/
+sudo cp /opt/ozsystems-bot/deploy/ozsystems-bot-deploy.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now ozsystems-bot-deploy.timer
+```
+
+A change to the deploy script or its units in this repo reaches the VM only when installed again with the last three
+lines.
