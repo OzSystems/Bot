@@ -105,7 +105,7 @@ client.once(Events.ClientReady, async () => {
 
   await finishRestart();
 
-  for (const forumId of Object.values(config.forums)) {
+  for (const forumId of [config.forums.feature, config.forums.bug]) {
     await ensureForumTags(client, forumId, log);
   }
 
