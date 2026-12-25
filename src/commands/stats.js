@@ -5,6 +5,7 @@
 
 import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { DatabaseUnavailable } from '../db.js';
+import { bar, n, times } from '../format.js';
 
 const TIMEOUT_MS = 20_000;
 export const TOP_POSITIONS = 3;
@@ -14,10 +15,6 @@ const GROUPS = {
   TMA: ['APP', 'DEP'],
   ENR: ['CTR', 'FSS', 'FMP'],
 };
-
-const n = (value) => Number(value ?? 0).toLocaleString('en-AU');
-const times = (count, noun) => `${n(count)} ${noun}${count === 1 ? '' : 's'}`;
-const pad = (value, width) => String(value).padStart(width);
 
 /** ADC, TMA or ENR, from the callsign's suffix; Other for anything else. */
 export function positionGroup(callsign) {
@@ -66,83 +63,92 @@ export function controllerSummary(sessions, now = new Date()) {
   return { periods: totals, top: [...positions.values()].sort((a, b) => b.hours - a.hours || b.sessions - a.sessions).slice(0, TOP_POSITIONS) };
 }
 
-/** The hours and sessions as a fixed-width table, for a code block. */
-export function controllerTable({ periods: totals }) {
-  const line = (label, values) => `${label.padEnd(8)}${values.map((value) => pad(value, 8)).join('')}`;
-  const groups = Object.keys(GROUPS);
-  if (totals.some(({ hours }) => hours.Other > 0)) {
-    groups.push('Other');
-  }
+const hoursText = (hours) => `${hours.toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`;
 
-  return [
-    line('Hours', totals.map(({ label }) => label)),
-    ...groups.map((group) => line(group, totals.map(({ hours }) => hours[group].toFixed(1)))),
-    line('Total', totals.map(({ total }) => total.toFixed(1))),
-    '-'.repeat(32),
-    line('Sessions', totals.map(({ sessions }) => n(sessions))),
-  ].join('\n');
+/** One period's column: the total, the sessions, and each group's hours. */
+function periodColumn({ label, hours, total, sessions }, groups) {
+  return {
+    name: label,
+    value: [`**${hoursText(total)}**`, times(sessions, 'session'), '', ...groups.map((group) => `${group} · ${hoursText(hours[group])}`)].join('\n'),
+    inline: true,
+  };
 }
 
 /** @param sessions the connections, or null if they could not be read */
 export function controllerEmbed(sessions, now = new Date()) {
-  const embed = new EmbedBuilder().setColor(0x5b8cff).setTitle('Controlling');
+  const embed = new EmbedBuilder().setColor(0x5b8cff).setTitle('🎧 Controlling');
 
   if (sessions === null) {
     return embed.setDescription("Couldn't read your controlling from OzServer just now. Try again shortly.");
   }
 
-  const summary = controllerSummary(sessions, now);
-  if (summary.periods.at(-1).sessions === 0) {
+  const { periods: totals, top } = controllerSummary(sessions, now);
+  const year = totals.at(-1);
+  if (year.sessions === 0) {
     return embed.setDescription('No controlling recorded this year.');
   }
 
+  const groups = [...Object.keys(GROUPS), ...(totals.some(({ hours }) => hours.Other > 0) ? ['Other'] : [])];
+  // Callsign and bar share one piece of inline code, so the bars line up
+  const width = Math.max(...top.map(({ callsign }) => callsign.length));
+
   return embed
-    .setDescription(`\`\`\`\n${controllerTable(summary)}\n\`\`\``)
-    .addFields({
-      name: `Top positions in ${summary.periods.at(-1).label}`,
-      value: summary.top.map(({ callsign, hours, sessions: count }, index) => `${index + 1}. **${callsign}**: ${hours.toFixed(1)} h, ${times(count, 'session')}`).join('\n'),
-    });
+    .setDescription(`## ${hoursText(year.total)} in ${year.label}`)
+    .addFields(
+      ...totals.map((period) => periodColumn(period, groups)),
+      {
+        name: `🏆 Top positions in ${year.label}`,
+        value: top.map(({ callsign, hours, sessions: count }) => `\`${callsign.padEnd(width)} ${bar(hours, top[0].hours)}\` **${hoursText(hours)}** · ${times(count, 'session')}`).join('\n'),
+      },
+    );
 }
 
-/** One period's flying, with its bays when OzBays gave any. */
-function pilotLines(flying, bays) {
-  const airport = (top) => `${top.icao}${top.name ? ` (${top.name})` : ''}, ${n(top.flights)}×`;
-  const { top_route: route, top_departure: from, top_arrival: to, top_aircraft: aircraft } = flying ?? {};
-
-  return [
-    flying ? `Flights: **${n(flying.flights)}**` : null,
-    flying ? `Passengers moved: **${n(flying.passengers)}**` : null,
-    route ? `Top route: **${route.dep} → ${route.arr}**, ${n(route.flights)}×` : null,
-    from ? `Top departure: ${airport(from)}` : null,
-    to ? `Top arrival: ${airport(to)}` : null,
-    aircraft ? `Top aircraft: ${airport(aircraft)}` : null,
-    bays?.top_bay ? `Top bay: ${bays.top_bay.airport} bay ${bays.top_bay.bay}, ${n(bays.top_bay.times)}×` : null,
-    bays?.assigned > 0 ? `Parked at the assigned bay: ${n(bays.parked_as_assigned)} of ${n(bays.assigned)}` : null,
-  ].filter(Boolean).join('\n');
-}
+/** What each tile under Flying shows for one period; null when there is nothing to show. */
+const airport = (top) => top && `**${top.icao}** · ${n(top.flights)}×`;
+const TILES = [
+  ['🗺️ Top route', ({ flying }) => flying?.top_route && `**${flying.top_route.dep} → ${flying.top_route.arr}** · ${n(flying.top_route.flights)}×`],
+  ['🛫 Top departure', ({ flying }) => airport(flying?.top_departure)],
+  ['🛬 Top arrival', ({ flying }) => airport(flying?.top_arrival)],
+  ['✈️ Top aircraft', ({ flying }) => airport(flying?.top_aircraft)],
+  ['🅿️ Top bay', ({ bays }) => bays?.top_bay && `**${bays.top_bay.airport} ${bays.top_bay.bay}** · ${n(bays.top_bay.times)}×`],
+  ['🎯 Parked as assigned', ({ bays }) => bays?.assigned > 0 && `**${Math.round((bays.parked_as_assigned / bays.assigned) * 100)}%** · ${n(bays.parked_as_assigned)} of ${n(bays.assigned)}`],
+];
 
 /** @param pax, bays what OzPAX and OzBays answered; null if one could not be read, undefined if it isn't set up */
 export function pilotEmbed(pax, bays, now = new Date()) {
-  const embed = new EmbedBuilder().setColor(0xff8a5b).setTitle('Flying');
-  const notes = [];
+  const embed = new EmbedBuilder().setColor(0xff8a5b).setTitle('✈️ Flying');
+  const lines = [];
   if (!pax) {
-    notes.push("Couldn't read your flights from OzPAX just now. Try again shortly.");
+    lines.push("Couldn't read your flights from OzPAX just now. Try again shortly.");
   }
   if (bays === null) {
-    notes.push("Couldn't read your bays from OzBays just now.");
+    lines.push("Couldn't read your bays from OzBays just now.");
   }
 
   if (pax?.year.flights === 0 && !bays?.year.parked) {
-    notes.unshift('No flights recorded this year.');
+    lines.unshift('No flights recorded this year.');
   } else if (pax || bays?.year.parked) {
-    const month = now.toLocaleString('en-AU', { month: 'long', timeZone: 'UTC' });
-    embed.addFields(
-      { name: month, value: pilotLines(pax?.month, bays?.month) || 'Nothing yet' },
-      { name: String(now.getUTCFullYear()), value: pilotLines(pax?.year, bays?.year) || 'Nothing yet' },
-    );
+    const [month, , year] = periods(now);
+
+    if (pax) {
+      lines.unshift(
+        `## ${times(pax.year.flights, 'flight')} in ${year.label}`,
+        `**${n(pax.year.passengers)}** passengers moved`,
+        `${month.label}: **${n(pax.month.flights)}** ${pax.month.flights === 1 ? 'flight' : 'flights'} · **${n(pax.month.passengers)}** passengers`,
+      );
+    }
+
+    // The year on the first line of each tile and the month under it
+    for (const [name, show] of TILES) {
+      const shown = [[year.label, show({ flying: pax?.year, bays: bays?.year })], [month.label, show({ flying: pax?.month, bays: bays?.month })]];
+      const value = shown.filter(([, text]) => text).map(([label, text]) => `${label}: ${text}`).join('\n');
+      if (value) {
+        embed.addFields({ name, value, inline: true });
+      }
+    }
   }
 
-  return notes.length ? embed.setDescription(notes.join('\n')) : embed;
+  return lines.length ? embed.setDescription(lines.join('\n')) : embed;
 }
 
 /** What a site answered, or null (and a line in the log) if it didn't or has no token here. */
