@@ -45,10 +45,20 @@ export function loadConfig() {
       bug: optional('DISCORD_BUG_FORUM'),
       pingRole: optional('DISCORD_REPORT_PING_ROLE'),
     },
-    // OzPAX, for /flight: its /api/v1/plan-flight, with OzPAX's OZPAX_BOT_TOKEN. Without the token, /flight says so.
+    // OzPAX, for /flight and /stats, with OzPAX's OZPAX_BOT_TOKEN. Without the token, both say so.
     ozpax: {
       url: optional('OZPAX_URL', 'https://ozpax.org').replace(/\/+$/, ''),
       token: optional('OZPAX_BOT_TOKEN'),
+    },
+    // OzServer-API, for the controlling in /stats, with its SESSIONS_TOKEN
+    ozserver: {
+      url: optional('OZSERVER_API_URL', 'https://api.ozserver.org').replace(/\/+$/, ''),
+      token: optional('OZSERVER_SESSIONS_TOKEN'),
+    },
+    // OzBays, for the bays in /stats, with OzBays' OZBAYS_BOT_TOKEN. Without the token, /stats leaves them out.
+    ozbays: {
+      url: optional('OZBAYS_URL', 'https://ozbays.org').replace(/\/+$/, ''),
+      token: optional('OZBAYS_BOT_TOKEN'),
     },
     // OzSystems' database, read only. Without it, commands that need an attribute are refused.
     db: {

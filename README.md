@@ -13,6 +13,7 @@ directly, so members only see the commands they're allowed to use.
 | `/relink`  | A button to link Discord to OzSystems, or refresh the connection (`/profile/discord/refresh`). Server roles update straight away. | Everyone |
 | `/me`      | Your OzSystems account: name, CID, how sites show your name, roles, the sites you use and your Discord connection. Never your email. | Everyone |
 | `/flight`  | The 4 flights that would carry the most OzPAX passengers waiting now, from OzPAX's planner. Optional: from, to, aircraft type, longest distance. | Everyone |
+| `/stats`   | Your own controlling and flying. Hours in ADC, TMA and ENR and sessions this month, quarter and year, with your top 3 positions; flights, passengers, top route, airports, aircraft and bay this month and year. | Everyone |
 | `/feature` | Pick the project, fill in a form, and it is posted in #feature-requests tagged with the project, pinging the Lead Developer role. | Everyone |
 | `/bug`     | The same for #bugs: what went wrong, steps to make it happen again, and where. | Everyone |
 
@@ -20,6 +21,9 @@ directly, so members only see the commands they're allowed to use.
 member every two minutes. Posts get only their project's tag; staff add Investigating and Fixed by hand. The forums' tags
 are found by name, and the bot adds a missing project tag when it starts. The role pinged is `DISCORD_REPORT_PING_ROLE`
 (Lead Developer by default). `/flight` needs OzPAX's `OZPAX_BOT_TOKEN` set on both sides.
+
+`/stats` reads OzServer-API (`OZSERVER_SESSIONS_TOKEN`, its `SESSIONS_TOKEN`), OzPAX (`OZPAX_BOT_TOKEN`) and OzBays
+(`OZBAYS_BOT_TOKEN`), each value set on both sides. If one can't be read, the others still show. Periods are in UTC.
 
 `/usage` counts each time a command ran for someone allowed to use it (for `/feature` and `/bug`, each post made), by
 the hour, in `usage.json` in the data volume, kept 31 days. Nothing about who used a command is kept.
