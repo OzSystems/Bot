@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { commands } from '../src/commands/index.js';
-import { controllerEmbed, controllerSummary, controllerTable, periods, pilotEmbed, positionGroup } from '../src/commands/stats.js';
+import { controllerEmbed, controllerSummary, periods, pilotEmbed, positionGroup } from '../src/commands/stats.js';
 import { DatabaseUnavailable } from '../src/db.js';
 
 const now = new Date('2026-12-15T10:00:00Z');
@@ -54,11 +54,17 @@ test('the three positions worked longest this year are listed', () => {
   ]);
 });
 
-test('the table lines up, and has an Other row only when there is some', () => {
-  const lines = controllerTable(controllerSummary(sessions, now)).split('\n');
-  assert.ok(lines.every((line) => line.length === 32), lines.join('\n'));
-  assert.ok(!lines.some((line) => line.startsWith('Other')));
-  assert.match(controllerTable(controllerSummary([session('SY_ATIS', '2026-12-10T08:00:00Z', '2026-12-10T09:00:00Z')], now)), /Other +1\.0/);
+test('controlling shows the year up top, a column for each period and bars that line up', () => {
+  const embed = controllerEmbed(sessions, now).toJSON();
+  assert.match(embed.description, /9\.0 h in 2026/);
+  assert.deepEqual(embed.fields.map(({ name, inline }) => [name, inline ?? false]), [['Dec', true], ['Q4', true], ['2026', true], ['🏆 Top positions in 2026', false]]);
+  assert.equal(embed.fields[0].value, '**3.0 h**\n2 sessions\n\nADC · 1.0 h\nTMA · 0.0 h\nENR · 2.0 h');
+  const bars = embed.fields[3].value.split('\n').map((line) => line.split('`')[1]);
+  assert.equal(bars.length, 3);
+  assert.equal(new Set(bars.map((text) => text.length)).size, 1);
+
+  const other = controllerEmbed([session('SY_ATIS', '2026-12-10T08:00:00Z', '2026-12-10T09:00:00Z')], now).toJSON();
+  assert.match(other.fields[0].value, /Other · 1\.0 h/);
 });
 
 test('nothing recorded and nothing read are told apart', () => {
@@ -69,18 +75,24 @@ test('nothing recorded and nothing read are told apart', () => {
   assert.match(pilotEmbed(null, undefined, now).toJSON().description, /Couldn't read your flights/);
 });
 
-test('flying shows the month and the year, with the bays from OzBays', () => {
+test('flying shows the year up top, then a tile for each top with the year and the month', () => {
   const embed = pilotEmbed(flying, parked, now).toJSON();
-  assert.equal(embed.description, undefined);
-  assert.deepEqual(embed.fields.map((field) => field.name), ['December', '2026']);
-  assert.match(embed.fields[0].value, /YSSY → YMML/);
-  assert.doesNotMatch(embed.fields[0].value, /bay/);
-  for (const shown of [/Flights: \*\*40\*\*/, /moved: \*\*5,120\*\*/, /YMML → YBBN\*\*, 12×/, /departure: YMML \(Melbourne\), 20×/, /arrival: YBBN \(Brisbane\), 18×/, /A320 \(Airbus A320\), 25×/, /YSSY bay 12, 3×/, /6 of 8/]) {
-    assert.match(embed.fields[1].value, shown);
-  }
-  // OzBays down loses only the bays
+  assert.match(embed.description, /40 flights in 2026/);
+  assert.match(embed.description, /\*\*5,120\*\* passengers/);
+  assert.match(embed.description, /Dec: \*\*1\*\* flight · \*\*150\*\* passengers/);
+  assert.deepEqual(embed.fields.map((field) => field.value), [
+    '2026: **YMML → YBBN** · 12×\nDec: **YSSY → YMML** · 1×',
+    '2026: **YMML** · 20×\nDec: **YSSY** · 1×',
+    '2026: **YBBN** · 18×\nDec: **YMML** · 1×',
+    '2026: **A320** · 25×\nDec: **B738** · 1×',
+    '2026: **YSSY 12** · 3×',
+    '2026: **75%** · 6 of 8',
+  ]);
+  // Either site down loses only its own part
   assert.match(pilotEmbed(flying, null, now).toJSON().description, /bays/);
-  assert.equal(pilotEmbed(flying, null, now).toJSON().fields.length, 2);
+  assert.equal(pilotEmbed(flying, null, now).toJSON().fields.length, 4);
+  assert.match(pilotEmbed(null, parked, now).toJSON().description, /Couldn't read your flights/);
+  assert.equal(pilotEmbed(null, parked, now).toJSON().fields.length, 2);
 });
 
 const config = { ozserver: { url: 'https://api.test', token: 'srv' }, ozpax: { url: 'https://pax.test', token: 'pax' }, ozbays: { url: 'https://bays.test', token: 'bays' } };
@@ -108,7 +120,7 @@ test('/stats is open to everyone and asks each site, with its own token, for the
     'https://pax.test': ['/api/v1/pilot-stats', '1234567', 'Bearer pax'],
     'https://bays.test': ['/api/v1/pilot-stats', '1234567', 'Bearer bays'],
   });
-  assert.deepEqual(reply.embeds.map((embed) => embed.toJSON().title), ['Controlling', 'Flying']);
+  assert.deepEqual(reply.embeds.map((embed) => embed.toJSON().title), ['🎧 Controlling', '✈️ Flying']);
   assert.deepEqual(warnings, []);
 });
 
@@ -120,11 +132,11 @@ test('one site down, refusing or not set up leaves the rest', async () => {
   };
   const { reply, warnings } = await run({ fetch });
   assert.match(reply.embeds[0].toJSON().description, /Couldn't read/);
-  assert.equal(reply.embeds[1].toJSON().fields.length, 2);
+  assert.equal(reply.embeds[1].toJSON().fields.length, 4);
   assert.equal(warnings.length, 2);
 
   const without = await run({ fetch, settings: { ...config, ozbays: { url: 'https://bays.test', token: '' } } });
-  assert.equal(without.reply.embeds[1].toJSON().description, undefined);
+  assert.doesNotMatch(without.reply.embeds[1].toJSON().description, /Couldn't read/);
 });
 
 test('/stats says so when the member is not linked or the database is down', async () => {

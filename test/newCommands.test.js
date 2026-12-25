@@ -6,7 +6,7 @@ import { displayName, profileEmbed } from '../src/commands/me.js';
 import { cooldownLeft, COOLDOWN_MS, resetCooldowns } from '../src/commands/report.js';
 import { DatabaseUnavailable } from '../src/db.js';
 import { missingTags, PROJECTS, tagIds } from '../src/forums.js';
-import { usageTable } from '../src/commands/usage.js';
+import { usageEmbed } from '../src/commands/usage.js';
 import { hourKey, Usage } from '../src/usage.js';
 
 const config = { ozsystems: { url: 'https://oz.test' }, ozpax: { url: 'https://pax.test', token: 'bot_key' }, forums: { feature: 'F1', bug: 'B1', pingRole: 'R1' } };
@@ -223,11 +223,19 @@ test('counts older than 31 days are dropped', () => {
   assert.deepEqual(Object.keys(state.files['usage.json']), [hourKey(now)]);
 });
 
-test('the table lists each command and a total', () => {
-  const table = usageTable([{ command: 'me', day: 2, week: 5, month: 9 }, { command: 'bug', day: 0, week: 1, month: 1 }]);
-  assert.match(table, /^Command\s+24h\s+7d\s+30d/);
-  assert.match(table, /\/me\s+2\s+5\s+9/);
-  assert.match(table, /Total\s+2\s+6\s+10$/);
+test('/usage shows the totals, a bar for each command used, and those not used', () => {
+  const now = Date.parse('2026-12-24T10:00:00Z');
+  const rows = [{ command: 'flight', day: 2, week: 5, month: 10 }, { command: 'me', day: 0, week: 1, month: 1 }, { command: 'bug', day: 0, week: 0, month: 0 }];
+  const embed = usageEmbed({ rows, since: now - 60 * 60_000 }, now).toJSON();
+  assert.match(embed.description, /11 commands in 30 days/);
+  assert.match(embed.description, /\*\*6\*\* in 7 days · \*\*2\*\* in 24 hours/);
+  assert.match(embed.description, /`\/flight █{10}` \*\*10\*\* · 7d 5 · 24h 2/);
+  assert.match(embed.description, /`\/me     █░{9}` \*\*1\*\* · 7d 1 · 24h 0/);
+  assert.equal(embed.fields[0].value, '`/bug`');
+  assert.match(embed.fields[1].name, /Counting since/);
+
+  const quiet = usageEmbed({ rows: [rows[2]], since: null }, now).toJSON();
+  assert.match(quiet.description, /No commands used/);
 });
 
 test('a form for a project that no longer exists is refused', async () => {
