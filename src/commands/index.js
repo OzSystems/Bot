@@ -19,10 +19,11 @@ import me from './me.js';
 import relink from './relink.js';
 import { bug, feature } from './report.js';
 import restart from './restart.js';
+import stats from './stats.js';
 import status from './status.js';
 import usage from './usage.js';
 
-const all = [bug, feature, flight, me, relink, restart, status, usage];
+const all = [bug, feature, flight, me, relink, restart, stats, status, usage];
 
 // Restricted commands start hidden from everyone but server admins; visibility.js then shows them to the right people
 for (const command of all) {
