@@ -7,7 +7,7 @@ export default {
   // The OzSystems attribute needed to use it (Bot group). Leave out for a command anyone can use.
   attribute: 'bot admin',
 
-  data: new SlashCommandBuilder().setName('restart').setDescription('Restart the bot'),
+  data: new SlashCommandBuilder().setName('bot-restart').setDescription('Restart the bot'),
 
   async execute(interaction, { state, log, shutdown }) {
     log.info(`restart requested by ${interaction.user.tag} (${interaction.user.id})`);

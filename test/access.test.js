@@ -28,7 +28,7 @@ const db = fakeDb({
 });
 
 const open = { data: { name: 'ping' } };
-const admin = { data: { name: 'restart' }, attribute: 'bot admin' };
+const admin = { data: { name: 'bot-restart' }, attribute: 'bot admin' };
 
 test('a command without an attribute is open to anyone, without reading the database', async () => {
   const quiet = fakeDb();

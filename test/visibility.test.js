@@ -36,7 +36,7 @@ function setup({ admins = ['111', '222'], dbDown = false, approved = true, disco
   };
   const auth = new CommandAuth(config.discord, state, fetchImpl);
   const visibility = new CommandVisibility({ commands: withRoleCommand, db, auth, config, log: silent, fetchImpl });
-  visibility.registered = new Map([['role-only', 'c-role'], ['relink', 'c-relink'], ['restart', 'c-restart'], ['status', 'c-status']]);
+  visibility.registered = new Map([['role-only', 'c-role'], ['relink', 'c-relink'], ['bot-restart', 'c-restart'], ['bot-status', 'c-status']]);
 
   return { visibility, sent, state };
 }
@@ -45,7 +45,7 @@ const puts = (sent) => sent.filter((request) => request.method === 'PUT');
 const permissionsSentTo = (sent, commandId) => JSON.parse(puts(sent).find((request) => request.url.includes(`/commands/${commandId}/`)).body).permissions;
 
 test('restricted commands are registered hidden from everyone but server admins', () => {
-  for (const name of ['restart', 'status']) {
+  for (const name of ['bot-restart', 'bot-status']) {
     assert.equal(commands.get(name).data.toJSON().default_member_permissions, '0', name);
   }
 });
@@ -77,7 +77,7 @@ test('nothing is sent again until someone gains or loses the attribute', async (
 
   admins.push('333');
   await visibility.sync();
-  assert.equal(puts(sent).length, 5, 'only /restart and /status change');
+  assert.equal(puts(sent).length, 5, 'only /bot-restart and /bot-status change');
 });
 
 test('when nobody has the attribute, only server admins see the command', async () => {

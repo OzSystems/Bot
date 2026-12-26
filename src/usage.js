@@ -9,6 +9,9 @@ const DAY_MS = 24 * HOUR_MS;
 export const WINDOWS = { day: 1, week: 7, month: 30 };
 const KEEP_DAYS = 31;
 
+/** Commands since renamed, so uses counted under the old name still show under the new one. */
+const RENAMED = { restart: 'bot-restart', status: 'bot-status' };
+
 /** '2026-12-24T10': the UTC hour a moment falls in. */
 export const hourKey = (ms) => new Date(ms).toISOString().slice(0, 13);
 const hourStart = (key) => Date.parse(`${key}:00:00Z`);
@@ -52,7 +55,8 @@ export class Usage {
 
     for (const [hour, byCommand] of Object.entries(this.hours)) {
       const age = now - hourStart(hour);
-      for (const [command, n] of Object.entries(byCommand)) {
+      for (const [name, n] of Object.entries(byCommand)) {
+        const command = RENAMED[name] ?? name;
         counts[command] ??= { day: 0, week: 0, month: 0 };
         for (const [window, days] of Object.entries(WINDOWS)) {
           if (age < days * DAY_MS) {

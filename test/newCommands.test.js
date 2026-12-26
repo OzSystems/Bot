@@ -212,6 +212,16 @@ test('uses are counted by the hour and reported for the last day, week and month
   ]);
 });
 
+test('uses counted before a command was renamed show under its new name', () => {
+  const now = Date.parse('2026-12-24T10:30:00Z');
+  const state = memoryState();
+  state.write('usage.json', { [hourKey(now)]: { restart: 2, 'bot-restart': 1, status: 1 } });
+  assert.deepEqual(new Usage(state, { now: () => now }).report(['bot-restart', 'bot-status']).rows, [
+    { command: 'bot-restart', day: 3, week: 3, month: 3 },
+    { command: 'bot-status', day: 1, week: 1, month: 1 },
+  ]);
+});
+
 test('counts older than 31 days are dropped', () => {
   let now = Date.parse('2026-11-01T00:00:00Z');
   const state = memoryState();

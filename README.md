@@ -7,8 +7,8 @@ directly, so members only see the commands they're allowed to use.
 
 | Command    | Does                                                                                         | Who sees and can use it |
 | ---------- | -------------------------------------------------------------------------------------------- | ----------------------- |
-| `/restart` | Restarts the bot. The reply changes to "Restarted" once it is back.                          | **Bot Admin** attribute |
-| `/status`  | Sets the bot's Discord status (custom, or Playing/Watching/…). No text clears it. Survives restarts. | **Bot Admin** attribute |
+| `/bot-restart` | Restarts the bot. The reply changes to "Restarted" once it is back.                          | **Bot Admin** attribute |
+| `/bot-status`  | Sets the bot's Discord status (custom, or Playing/Watching/…). No text clears it. Survives restarts. | **Bot Admin** attribute |
 | `/usage`   | How many times each command was used in the last 24 hours, 7 days and 30 days. | **Bot Admin** attribute |
 | `/relink`  | A button to link Discord to OzSystems, or refresh the connection (`/profile/discord/refresh`). Server roles update straight away. | Everyone |
 | `/me`      | Your OzSystems account: name, CID, how sites show your name, roles, the sites you use and your Discord connection. Never your email. | Everyone |
@@ -97,7 +97,7 @@ Discord stops updating who sees the commands.
 ## Running it
 
 On your own computer (Node 22): `npm install`, then `npm run dev`. That starts the bot again whenever it exits, as
-Docker does on the VM, so `/restart` works. Only run one copy at a time: every running copy answers every command.
+Docker does on the VM, so `/bot-restart` works. Only run one copy at a time: every running copy answers every command.
 
 Tests: `npm test`.
 
@@ -105,7 +105,7 @@ Tests: `npm test`.
 
 It runs on the ozserver-api VM in `/opt/ozsystems-bot`, as the `ozsystems-bot` container:
 
-- `restart: unless-stopped`, so `/restart` (which exits the process) and a VM reboot both bring it back
+- `restart: unless-stopped`, so `/bot-restart` (which exits the process) and a VM reboot both bring it back
 - 256 MB memory cap; about 30 MB in use
 - the status, heartbeat and approval are kept in the `ozsystems-bot-data` volume; `.env` (mode 600) is kept next to the code
 - a healthcheck fails if the bot has not been connected to Discord for three minutes
