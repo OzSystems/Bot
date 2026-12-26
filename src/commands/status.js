@@ -6,7 +6,7 @@ export default {
   attribute: 'bot admin',
 
   data: new SlashCommandBuilder()
-    .setName('status')
+    .setName('bot-status')
     .setDescription("Change the bot's status")
     .addStringOption((option) =>
       option.setName('text').setDescription('What the status says. Leave out to clear it.').setMaxLength(128),

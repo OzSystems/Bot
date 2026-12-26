@@ -60,7 +60,7 @@ async function registerCommands() {
   );
 }
 
-/** After /restart, change "Restarting…" on the same reply to say the bot is back. */
+/** After /bot-restart, change "Restarting…" on the same reply to say the bot is back. */
 async function finishRestart() {
   const pending = state.read(PENDING_RESTART);
   if (!pending) {

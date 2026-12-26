@@ -4,9 +4,9 @@ import { ActivityType } from 'discord.js';
 import { commands } from '../src/commands/index.js';
 import { presenceFor } from '../src/presence.js';
 
-test('/restart and /status need Bot Admin; /relink is for everyone', () => {
-  assert.equal(commands.get('restart').attribute, 'bot admin');
-  assert.equal(commands.get('status').attribute, 'bot admin');
+test('/bot-restart and /bot-status need Bot Admin; /relink is for everyone', () => {
+  assert.equal(commands.get('bot-restart').attribute, 'bot admin');
+  assert.equal(commands.get('bot-status').attribute, 'bot admin');
   assert.equal(commands.get('relink').attribute, undefined);
   assert.equal(commands.get('relink').visibleToRole, undefined);
   assert.equal(commands.get('relink').data.toJSON().default_member_permissions ?? null, null);
